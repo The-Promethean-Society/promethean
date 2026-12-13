@@ -6,6 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with: { targets: wasm32-unknown-unknown }
+        with:
+          targets: wasm32-unknown-unknown
       - run: cargo test --workspace
       - run: cargo check -p promethean-wasm --target wasm32-unknown-unknown

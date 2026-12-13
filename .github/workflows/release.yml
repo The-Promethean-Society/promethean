@@ -1,0 +1,25 @@
+name: Release Multi-Platform Artifacts
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: cargo build --release -p promethean-cli -p promethean-ffi
+      - run: cargo build --release -p promethean-wasm --target wasm32-unknown-unknown
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            target/release/promethean-cli*
+            target/release/*promethean_ffi*
+            target/wasm32-unknown-unknown/release/promethean_wasm.wasm

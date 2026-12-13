@@ -1,8 +1,43 @@
-use promethean_net::NetworkFrame;
+use promethean_chain::{MmrSpine, MAX_MMR_PROOF_BYTES};
+use promethean_enclave::{mint_test_lease, EnclaveWitness, LocalPresenceSample, SoftwareEnclave};
+use promethean_net::{select_locale_winners, NetworkFrame};
 
 #[no_mangle]
 pub extern "C" fn prom_validate_wire_frame(ptr: *const u8, len: usize) -> i32 {
     if ptr.is_null() || len == 0 || len > 8192 { return -1; }
     let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
     if NetworkFrame::decode(bytes).is_ok() { 1 } else { 0 }
+}
+
+#[no_mangle]
+pub extern "C" fn prom_verify_mmr_bytes(ptr: *const u8, len: usize) -> i32 {
+    if ptr.is_null() || len == 0 || len >= MAX_MMR_PROOF_BYTES { return -1; }
+    let bytes = unsafe { core::slice::from_raw_parts(ptr, len) };
+    match postcard::from_bytes::<MmrSpine>(bytes) {
+        Ok(spine) if spine.serialized_size() < MAX_MMR_PROOF_BYTES => spine.leaf_count as i32,
+        _ => -2,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn prom_simulate_pulse_tick(seed: u8, presence_bp: u16, sybil_neighbors: u32) -> u64 {
+    let enc = SoftwareEnclave::from_seed([seed; 32], [0x99; 32]);
+    let sample = LocalPresenceSample {
+        biometric_unlocked: true,
+        presence_score_bp: presence_bp,
+        gnss_cell_token: b"cell-jax-fl-01",
+        rf_neighborhood_digest: b"rf-mesh-local",
+    };
+    let mut leases: Vec<_> = (1..=sybil_neighbors.min(100) as u8)
+        .map(|i| mint_test_lease(i, [0xAA; 32], 1, 10))
+        .collect();
+    if let Some(own) = enc.mint_liveness_lease(&sample, [seed.wrapping_add(11); 32], 1, 10) {
+        leases.push(own);
+    }
+    let winners = select_locale_winners(&leases, 5, &[0x77; 32], 64);
+    let mut mmr = MmrSpine::new();
+    for (did, _) in winners.values() {
+        mmr.append(*did);
+    }
+    ((winners.len() as u64) << 32) | (mmr.serialized_size() as u64 & 0xFFFF_FFFF)
 }

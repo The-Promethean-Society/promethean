@@ -1,0 +1,13 @@
+{
+  "theme": "promethean-obsidian-cobalt",
+  "colors": {
+    "bgCanvas": "#05070C",
+    "bgGlass": "rgba(13, 18, 30, 0.76)",
+    "borderGlass": "rgba(255, 255, 255, 0.08)",
+    "accentCobalt": "#2563EB",
+    "accentCobaltGlow": "#3B82F6",
+    "statusPulse": "#38BDF8",
+    "textPrimary": "#FFFFFF",
+    "textSecondary": "#94A3B8"
+  }
+}

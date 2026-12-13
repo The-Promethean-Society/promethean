@@ -171,6 +171,7 @@ dependencies = [
 name = "promethean-cli"
 version = "0.1.0"
 dependencies = [
+ "postcard",
  "promethean-chain",
  "promethean-enclave",
  "promethean-net",

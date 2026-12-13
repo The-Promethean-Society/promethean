@@ -7,3 +7,4 @@ promethean-chain = { path = "../promethean-chain" }
 promethean-net = { path = "../promethean-net" }
 promethean-enclave = { path = "../promethean-enclave" }
 sha2.workspace = true
+postcard.workspace = true

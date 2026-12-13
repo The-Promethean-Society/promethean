@@ -1,10 +1,14 @@
 #![no_std]
 extern crate alloc;
-use alloc::{collections::BTreeMap, vec::Vec};
+use alloc::{collections::{BTreeMap, BTreeSet}, vec::Vec};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use promethean_chain::{DidCommitment, Hash32, LocaleCommitment};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+pub const MAX_KEYS_PER_MICRO_SHARD: usize = 250;
+pub const BLOOM_FILTER_BYTES: usize = 256;
+pub const DEFAULT_MAX_COOLDOWN_TICKS: u64 = 120;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LivenessLease {
@@ -27,6 +31,28 @@ impl LivenessLease {
         vk.verify(&self.payload(), &Signature::from_bytes(&sb)).is_ok()
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MicroShardHeader { pub shard_id: u32, pub key_count: u16, pub bloom_256: Vec<u8>, pub state_root: Hash32 }
+
+impl MicroShardHeader {
+    pub fn from_keys(shard_id: u32, keys: &[Hash32], state_root: Hash32) -> Result<Self, &'static str> {
+        if keys.len() > MAX_KEYS_PER_MICRO_SHARD { return Err("micro-shard exceeds 250 keys"); }
+        let mut bloom = alloc::vec![0u8; BLOOM_FILTER_BYTES];
+        for k in keys {
+            let b1 = (u16::from_le_bytes([k[0], k[1]]) as usize) % (BLOOM_FILTER_BYTES * 8);
+            let b2 = (u16::from_le_bytes([k[2], k[3]]) as usize) % (BLOOM_FILTER_BYTES * 8);
+            bloom[b1 / 8] |= 1 << (b1 % 8);
+            bloom[b2 / 8] |= 1 << (b2 % 8);
+        }
+        Ok(Self { shard_id, key_count: keys.len() as u16, bloom_256: bloom, state_root })
+    }
+}
+
+pub fn compute_clamped_cooldown(local_devices: u32, t_max: u64) -> u64 {
+    if local_devices <= 1 { 1 } else { (local_devices as u64 - 1).min(t_max) }
+}
+
 pub fn select_locale_winners(leases: &[LivenessLease], tick: u64, beacon: &Hash32, shards: u32) -> BTreeMap<LocaleCommitment, (DidCommitment, u32)> {
     let mut out: BTreeMap<LocaleCommitment, (DidCommitment, u32, Hash32)> = BTreeMap::new();
     for l in leases {
@@ -41,4 +67,29 @@ pub fn select_locale_winners(leases: &[LivenessLease], tick: u64, beacon: &Hash3
         }
     }
     out.into_iter().map(|(k, (d, s, _))| (k, (d, s))).collect()
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct DailyPulseLedger { pub qualifying_dids: BTreeSet<DidCommitment> }
+impl DailyPulseLedger {
+    pub fn record_tick_winners(&mut self, winners: &BTreeMap<LocaleCommitment, (DidCommitment, u32)>) {
+        for (did, _) in winners.values() { self.qualifying_dids.insert(*did); }
+    }
+    pub fn drain_for_issuance(&mut self) -> Vec<DidCommitment> {
+        let out: Vec<_> = self.qualifying_dids.iter().copied().collect();
+        self.qualifying_dids.clear();
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn micro_shard_and_cooldown_invariants() {
+        assert_eq!(compute_clamped_cooldown(5000, DEFAULT_MAX_COOLDOWN_TICKS), 120);
+        let keys: Vec<Hash32> = (0..250u8).map(|i| [i; 32]).collect();
+        let hdr = MicroShardHeader::from_keys(1, &keys, [0xAA; 32]).unwrap();
+        assert_eq!(hdr.bloom_256.len(), 256);
+    }
 }

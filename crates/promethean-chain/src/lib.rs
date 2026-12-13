@@ -107,3 +107,26 @@ mod tests {
         assert_eq!((reward, ledger.issuance_rollover), (33, 1));
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AtomicSwapTransition {
+    pub swap_id: Hash32,
+    pub asset_a: Hash32,
+    pub amount_a: u128,
+    pub asset_b: Hash32,
+    pub amount_b: u128,
+    pub hook_proof: Hash32,
+}
+
+impl HolographicLedger {
+    pub fn execute_atomic_swap(&mut self, swap: &AtomicSwapTransition) -> Result<Hash32, &'static str> {
+        let a = self.assets.get(&swap.asset_a).ok_or("unknown asset_a")?;
+        let b = self.assets.get(&swap.asset_b).ok_or("unknown asset_b")?;
+        if swap.amount_a == 0 || swap.amount_b == 0 { return Err("zero swap amount"); }
+        if swap.amount_a > a.supply_invariant || swap.amount_b > b.supply_invariant {
+            return Err("swap exceeds supply invariant");
+        }
+        let bytes = postcard::to_allocvec(swap).map_err(|_| "encode error")?;
+        Ok(self.spine.append(Sha256::digest(&bytes).into()))
+    }
+}

@@ -117,3 +117,36 @@ impl NetworkFrame {
         postcard::from_bytes(bytes).map_err(|_| "frame decode failed")
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QuorumAttestation {
+    pub lease: LivenessLease,
+    pub commit_signature: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct QuorumMicroShardCommit {
+    pub commit: MicroShardCommit,
+    pub attestations: Vec<QuorumAttestation>,
+}
+
+impl QuorumMicroShardCommit {
+    pub fn commit_digest(&self) -> [u8; 32] {
+        let bytes = postcard::to_allocvec(&self.commit).unwrap_or_default();
+        Sha256::digest(&bytes).into()
+    }
+
+    pub fn verify_quorum(&self, min_distinct_locales: usize) -> bool {
+        let digest = self.commit_digest();
+        let mut seen_locales = BTreeSet::new();
+        for att in &self.attestations {
+            if !att.lease.is_valid_at(self.commit.tick) { continue; }
+            let Ok(vk) = VerifyingKey::from_bytes(&att.lease.enclave_pubkey) else { continue };
+            let Ok(sb) = <[u8; 64]>::try_from(att.commit_signature.as_slice()) else { continue };
+            if vk.verify(&digest, &Signature::from_bytes(&sb)).is_ok() {
+                seen_locales.insert(att.lease.locale_commitment);
+            }
+        }
+        seen_locales.len() >= min_distinct_locales
+    }
+}

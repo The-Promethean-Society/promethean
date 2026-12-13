@@ -93,3 +93,27 @@ mod tests {
         assert_eq!(hdr.bloom_256.len(), 256);
     }
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MicroShardCommit {
+    pub tick: u64,
+    pub header: MicroShardHeader,
+    pub proposer_did: DidCommitment,
+    pub locale_commitment: LocaleCommitment,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum NetworkFrame {
+    GossipLease(LivenessLease),
+    CommitShard(MicroShardCommit),
+    CheckpointRoot { tick: u64, leaf_count: u64, mmr_root: Hash32 },
+}
+
+impl NetworkFrame {
+    pub fn encode(&self) -> Result<Vec<u8>, &'static str> {
+        postcard::to_allocvec(self).map_err(|_| "frame encode failed")
+    }
+    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+        postcard::from_bytes(bytes).map_err(|_| "frame decode failed")
+    }
+}

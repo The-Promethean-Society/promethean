@@ -189,6 +189,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "promethean-ffi"
+version = "0.1.0"
+dependencies = [
+ "postcard",
+ "promethean-chain",
+ "promethean-enclave",
+ "promethean-net",
+]
+
+[[package]]
 name = "promethean-net"
 version = "0.1.0"
 dependencies = [
@@ -197,6 +207,15 @@ dependencies = [
  "promethean-chain",
  "serde",
  "sha2",
+]
+
+[[package]]
+name = "promethean-wasm"
+version = "0.1.0"
+dependencies = [
+ "postcard",
+ "promethean-chain",
+ "promethean-net",
 ]
 
 [[package]]

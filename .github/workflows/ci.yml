@@ -1,0 +1,11 @@
+name: PROM Workspace CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: wasm32-unknown-unknown }
+      - run: cargo test --workspace
+      - run: cargo check -p promethean-wasm --target wasm32-unknown-unknown

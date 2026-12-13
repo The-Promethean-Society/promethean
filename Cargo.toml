@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/promethean-chain", "crates/promethean-net", "crates/promethean-enclave", "crates/promethean-cli"]
+members = ["crates/promethean-chain", "crates/promethean-net", "crates/promethean-enclave", "crates/promethean-cli", "crates/promethean-wasm", "crates/promethean-ffi"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"

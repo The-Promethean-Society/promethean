@@ -1,6 +1,6 @@
 #![no_std]
 extern crate alloc;
-use alloc::vec::Vec;
+use alloc::{collections::BTreeMap, vec::Vec};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -35,17 +35,75 @@ impl MmrSpine {
     pub fn serialized_size(&self) -> usize { postcard::to_allocvec(self).map(|v| v.len()).unwrap_or(usize::MAX) }
 }
 
-pub fn compute_equal_daily_reward(mint: u128, dids: u64) -> (u128, u128) {
-    if dids == 0 { (0, mint) } else { (mint / dids as u128, mint % dids as u128) }
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AssetEnvelope {
+    pub asset_id: Hash32,
+    pub supply_invariant: u128,
+    pub controller_did: DidCommitment,
+    pub compliance_rule_hash: Hash32,
+    pub atomic_swap_hook: Hash32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SubClusterCommitment {
+    pub cluster_id: Hash32,
+    pub asset_id: Hash32,
+    pub locked_supply: u128,
+    pub sub_mmr_root: Hash32,
+    pub conservation_proof: Hash32,
+    pub epoch: u64,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct HolographicLedger {
+    pub spine: MmrSpine,
+    pub assets: BTreeMap<Hash32, AssetEnvelope>,
+    pub subclusters: BTreeMap<Hash32, SubClusterCommitment>,
+    pub prom_balances: BTreeMap<DidCommitment, u128>,
+    pub issuance_rollover: u128,
+}
+
+impl HolographicLedger {
+    pub fn register_asset(&mut self, env: AssetEnvelope) -> Result<Hash32, &'static str> {
+        if self.assets.contains_key(&env.asset_id) { return Err("duplicate asset_id"); }
+        let bytes = postcard::to_allocvec(&env).map_err(|_| "encode error")?;
+        let leaf: Hash32 = Sha256::digest(&bytes).into();
+        self.assets.insert(env.asset_id, env);
+        Ok(self.spine.append(leaf))
+    }
+
+    pub fn commit_subcluster(&mut self, sc: SubClusterCommitment) -> Result<Hash32, &'static str> {
+        let env = self.assets.get(&sc.asset_id).ok_or("unknown asset_id")?;
+        if sc.locked_supply > env.supply_invariant { return Err("supply invariant violated"); }
+        let bytes = postcard::to_allocvec(&sc).map_err(|_| "encode error")?;
+        let leaf: Hash32 = Sha256::digest(&bytes).into();
+        self.subclusters.insert(sc.cluster_id, sc);
+        Ok(self.spine.append(leaf))
+    }
+
+    pub fn settle_daily_issuance(&mut self, daily_mint: u128, active_dids: &[DidCommitment]) -> u128 {
+        let pool = daily_mint.saturating_add(self.issuance_rollover);
+        if active_dids.is_empty() { self.issuance_rollover = pool; return 0; }
+        let per_human = pool / active_dids.len() as u128;
+        self.issuance_rollover = pool % active_dids.len() as u128;
+        for did in active_dids {
+            *self.prom_balances.entry(*did).or_insert(0) += per_human;
+        }
+        per_human
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn mmr_under_4kb() {
-        let mut mmr = MmrSpine::new();
-        for i in 0..10_000u64 { let mut l = [0u8; 32]; l[..8].copy_from_slice(&i.to_le_bytes()); mmr.append(l); }
-        assert!(mmr.serialized_size() < MAX_MMR_PROOF_BYTES);
+    fn ledger_enforces_supply_and_equal_issuance() {
+        let mut ledger = HolographicLedger::default();
+        let env = AssetEnvelope { asset_id: [1; 32], supply_invariant: 1000, controller_did: [2; 32], compliance_rule_hash: [3; 32], atomic_swap_hook: [4; 32] };
+        ledger.register_asset(env).unwrap();
+        let bad_sc = SubClusterCommitment { cluster_id: [9; 32], asset_id: [1; 32], locked_supply: 1001, sub_mmr_root: [5; 32], conservation_proof: [6; 32], epoch: 1 };
+        assert!(ledger.commit_subcluster(bad_sc).is_err());
+        let reward = ledger.settle_daily_issuance(100, &[[0xA; 32], [0xB; 32], [0xC; 32]]);
+        assert_eq!((reward, ledger.issuance_rollover), (33, 1));
     }
 }

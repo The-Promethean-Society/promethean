@@ -51,3 +51,25 @@ pub fn mint_test_lease(seed: u8, locale: LocaleCommitment, issued: u64, ttl: u64
     l.signature = sk.sign(&l.payload()).to_bytes().to_vec();
     l
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompanionModality { WristWatch, SmartGlassesAudio, SmartGlassesHud }
+
+pub struct CompanionWitness {
+    pub modality: CompanionModality,
+    pub on_body_detected: bool,
+    pub proximity_rtt_ns: u32,
+}
+
+pub fn effective_presence_bp(base_bp: u16, companions: &[CompanionWitness]) -> u16 {
+    let mut bonus: u16 = 0;
+    for c in companions {
+        if c.on_body_detected && c.proximity_rtt_ns <= 150 {
+            bonus = bonus.saturating_add(match c.modality {
+                CompanionModality::WristWatch => 650,
+                CompanionModality::SmartGlassesAudio | CompanionModality::SmartGlassesHud => 500,
+            });
+        }
+    }
+    base_bp.saturating_add(bonus).min(10_000)
+}

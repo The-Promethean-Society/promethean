@@ -41,3 +41,17 @@ pub extern "C" fn prom_simulate_pulse_tick(seed: u8, presence_bp: u16, sybil_nei
     }
     ((winners.len() as u64) << 32) | (mmr.serialized_size() as u64 & 0xFFFF_FFFF)
 }
+
+/// Packed u64: [63..48]=effective_bp, [47..32]=winners, [31..0]=mmr_bytes.
+#[no_mangle]
+pub extern "C" fn prom_simulate_companion_tick(seed: u8, base_bp: u16, sybils: u32, watch_on: u8, glasses_on: u8) -> u64 {
+    use promethean_enclave::{effective_presence_bp, CompanionModality, CompanionWitness};
+    let mut comps = Vec::new();
+    if watch_on != 0 { comps.push(CompanionWitness { modality: CompanionModality::WristWatch, on_body_detected: true, proximity_rtt_ns: 45 }); }
+    if glasses_on != 0 { comps.push(CompanionWitness { modality: CompanionModality::SmartGlassesHud, on_body_detected: true, proximity_rtt_ns: 35 }); }
+    let eff_bp = effective_presence_bp(base_bp, &comps);
+    let packed = prom_simulate_pulse_tick(seed, eff_bp, sybils);
+    let winners = (packed >> 32) & 0xFFFF;
+    let mmr_bytes = packed & 0xFFFF_FFFF;
+    ((eff_bp as u64) << 48) | (winners << 32) | mmr_bytes
+}

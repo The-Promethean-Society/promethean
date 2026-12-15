@@ -1,0 +1,31 @@
+name: Deploy WASM Light Auditor (GitHub Pages)
+on:
+  push:
+    branches: [main]
+    paths: ['apps/wasm-auditor/**', 'crates/promethean-wasm/**', 'crates/promethean-chain/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy-github-pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: |
+          cargo build --release --target wasm32-unknown-unknown -p promethean-wasm
+          mkdir -p apps/wasm-auditor/pkg
+          cp target/wasm32-unknown-unknown/release/promethean_wasm.wasm apps/wasm-auditor/pkg/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/wasm-auditor
+      - id: deployment
+        uses: actions/deploy-pages@v4

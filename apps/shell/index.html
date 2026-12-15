@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Promethean Sovereign Cockpit</title><link rel="stylesheet" href="style.css"></head><body>
+<nav class="nav">
+  <div class="brand"><span class="dot"></span>PROMETHEAN</div>
+  <div class="pills" id="page-nav">
+    <button class="pill active" onclick="setPage('overview',this)">1 • Hologram &amp; Metrics</button>
+    <button class="pill" onclick="setPage('controls',this)">2 • Controls</button>
+    <button class="pill" onclick="setPage('creds',this)">3 • Credentials</button>
+  </div>
+  <div class="pills">
+    <button class="pill active" onclick="setDev('desktop',this)">Desktop</button>
+    <button class="pill" onclick="setDev('ios',this)">iOS</button>
+    <button class="pill" onclick="setDev('android',this)">Android</button>
+    <button class="pill" onclick="setDev('watch',this)">Watch</button>
+    <button class="pill" onclick="setDev('glasses',this)">Glasses</button>
+  </div>
+</nav>
+<main id="stage" class="stage">
+  <div id="glasses-hud" style="display:none;align-items:center;justify-content:space-between;gap:14px;font-family:ui-monospace,monospace;font-size:11px">
+    <span style="display:flex;align-items:center;gap:7px;color:#38BDF8"><span class="dot"></span>PROM LIVE • <strong id="gl-bp">9,950 bp</strong></span>
+    <span style="color:#fff"><strong id="gl-prom">2,500</strong> PROM &nbsp;|&nbsp; <strong id="gl-uvt">1.0M</strong> UVT</span>
+  </div>
+  <section id="page-overview">
+    <div id="holo-box" class="holo-frame" style="background:radial-gradient(circle at 50% 50%,rgba(45,212,191,.09),#04060B 72%);display:flex;align-items:center;justify-content:center">
+      <canvas id="holo-orb" style="width:100%;height:100%;display:block"></canvas>
+    </div>
+    <div id="metrics-grid" class="grid">
+      <div class="card"><div class="k">Enclave Liveness</div><div class="v" id="m-bp">9,950 bp</div><div class="bar"><div class="fill" id="b-bp" style="width:99.5%"></div></div></div>
+      <div class="card"><div class="k">Locale Clamp</div><div class="v" id="m-win">1 / 25</div><div class="sub-v" id="m-syb">24 Sybils clamped</div></div>
+      <div class="card"><div class="k">MMR Spine</div><div class="v" id="m-mmr">34 B</div><div class="bar"><div class="fill" id="b-mmr" style="width:2%"></div></div></div>
+      <div class="card"><div class="k">24h Equal Issuance</div><div class="v" id="m-prom">2,500 PROM</div><div class="sub-v">Flat human parity</div></div>
+      <div class="card"><div class="k">RWA Envelope</div><div class="v" id="m-uvt">1,000,000 UVT</div><div class="sub-v">Atomic swap armed</div></div>
+    </div>
+  </section>
+  <section id="page-controls" style="display:none">
+    <div class="card" style="margin-bottom:10px">
+      <div class="k">Hardware Witness &amp; Companion Coupling</div>
+      <div class="row"><div><strong style="font-size:13px">Smartwatch Wrist Witness</strong><div style="font-size:11px;color:#94A3B8">BLE/UWB on-body PPG coupling (+650 bp)</div></div><button id="btn-w" class="btn-sm on" onclick="toggleComp('w')">Paired</button></div>
+      <div class="row"><div><strong style="font-size:13px">Smart Glasses Temple Witness</strong><div style="font-size:11px;color:#94A3B8">Head-IMU + HUD value pill (+500 bp)</div></div><button id="btn-g" class="btn-sm on" onclick="toggleComp('g')">Paired</button></div>
+      <div class="row"><div><strong style="font-size:13px">P2P Gossip Transport</strong><div style="font-size:11px;color:#94A3B8">127.0.0.1:9440 • Postcard MMR &lt;4KB</div></div><button class="btn-white" onclick="tick()">Emit Pulse →</button></div>
+    </div>
+    <div class="card">
+      <div class="k">Adversarial Sybil Stress Lab (<span id="syb-lbl">24</span> cloned devices in locale)</div>
+      <input type="range" min="1" max="100" value="24" oninput="sybils=Number(this.value);document.getElementById('syb-lbl').textContent=this.value;tick()">
+    </div>
+  </section>
+  <section id="page-creds" style="display:none">
+    <div class="card">
+      <div class="k">Sovereign Enclave &amp; Statutory Credentials</div>
+      <div class="row"><span style="font-size:12px;color:#94A3B8">Primary Enclave DID</span><code style="font-size:11px;color:#38BDF8" id="c-root">did:prom:jax01:8fc4c629...e41a</code></div>
+      <div class="row"><span style="font-size:12px;color:#94A3B8">Watch Companion Key</span><code style="font-size:11px;color:#fff" id="c-watch">ed25519:watch:active (45ns RTT)</code></div>
+      <div class="row"><span style="font-size:12px;color:#94A3B8">Glasses Companion Key</span><code style="font-size:11px;color:#fff" id="c-glass">ed25519:hud:active (35ns RTT)</code></div>
+      <div class="row"><span style="font-size:12px;color:#94A3B8">Statutory RWA Charter</span><code style="font-size:11px;color:#93C5FD">12 Del. C. § 3556 • Verified</code></div>
+      <div class="row"><span style="font-size:12px;color:#94A3B8">Telemetry Egress</span><code style="font-size:11px;color:#34D399">0 Bytes (Enclave-Only Proof)</code></div>
+    </div>
+  </section>
+</main>
+<script>
+let seed=1,sybils=24,watch=1,glasses=1,dev='desktop',state={bp:9950,elements:[]};
+function scaleHolo(){const b=document.getElementById('holo-box');if(!b)return;const w=b.clientWidth||254;b.style.height=(dev==='watch'?w:dev==='desktop'?340:210)+'px';}
+new ResizeObserver(scaleHolo).observe(document.getElementById('holo-box'));
+function setPage(p,el){if(dev==='watch'||dev==='glasses')return;['overview','controls','creds'].forEach(id=>document.getElementById('page-'+id).style.display=id===p?'block':'none');el.parentElement.querySelectorAll('.pill').forEach(b=>b.classList.remove('active'));el.classList.add('active');if(p==='overview')scaleHolo();}
+function setDev(d,el){dev=d;const s=document.getElementById('stage');s.className='stage'+(d==='desktop'?'':' '+d);el.parentElement.querySelectorAll('.pill').forEach(b=>b.classList.remove('active'));el.classList.add('active');
+const isWear=(d==='watch'||d==='glasses');document.getElementById('page-nav').style.visibility=isWear?'hidden':'visible';
+document.getElementById('glasses-hud').style.display=d==='glasses'?'flex':'none';
+document.getElementById('page-overview').style.display=d==='glasses'?'none':'block';
+document.getElementById('metrics-grid').style.display=d==='watch'?'none':'grid';
+document.getElementById('page-controls').style.display='none';document.getElementById('page-creds').style.display='none';
+document.querySelectorAll('#page-nav .pill').forEach((b,i)=>b.classList.toggle('active',i===0));scaleHolo();}
+function toggleComp(k){if(k==='w'){watch^=1;const b=document.getElementById('btn-w');b.textContent=watch?'Paired':'Off';b.classList.toggle('on',!!watch);document.getElementById('c-watch').textContent=watch?'ed25519:watch:active (45ns RTT)':'Unpaired';}
+else{glasses^=1;const b=document.getElementById('btn-g');b.textContent=glasses?'Paired':'Off';b.classList.toggle('on',!!glasses);document.getElementById('c-glass').textContent=glasses?'ed25519:hud:active (35ns RTT)':'Unpaired';}tick();}
+async function tick(){seed=(seed%250)+1;state=await fetch(`/api/state?seed=${seed}&bp=8800&sybils=${sybils}&watch=${watch}&glasses=${glasses}`).then(x=>x.json());
+document.getElementById('m-bp').textContent=`${state.bp.toLocaleString()} bp`;document.getElementById('gl-bp').textContent=`${state.bp.toLocaleString()} bp`;
+document.getElementById('b-bp').style.width=`${state.bp/100}%`;document.getElementById('m-win').textContent=`${state.winners} / ${state.sybils+1}`;
+document.getElementById('m-syb').textContent=`${state.sybils} Sybils clamped`;document.getElementById('m-mmr').textContent=`${state.mmrBytes} B`;
+document.getElementById('b-mmr').style.width=`${Math.max(2,(state.mmrBytes/4096)*100)}%`;document.getElementById('c-root').textContent=`did:prom:jax01:${state.root}`;}
+(function drawOrbs(){
+  const c=document.getElementById('holo-orb');if(!c){requestAnimationFrame(drawOrbs);return;}
+  const dpr=window.devicePixelRatio||2,w=c.clientWidth*dpr,h=c.clientHeight*dpr;
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  const ctx=c.getContext('2d');ctx.clearRect(0,0,w,h);
+  const cx=w/2,cy=h/2,R=Math.min(w,h)*(dev==='watch'?0.34:0.37),t=performance.now()*0.0005;
+  const els=state.elements||[];
+  if(dev==='watch'){ctx.strokeStyle='rgba(45,212,191,0.22)';ctx.lineWidth=3*dpr;ctx.beginPath();ctx.arc(cx,cy,Math.min(w,h)*0.45,-Math.PI/2,-Math.PI/2+(Math.PI*2*(state.bp/10000)));ctx.stroke();}
+  const pts=els.map((o,i)=>{const a=(i/els.length)*Math.PI*2+t*(i%2?0.65:-0.45),r=0.44+(i%3)*0.24;return{o,x:cx+Math.cos(a)*R*r,y:cy+Math.sin(a)*R*r};});
+  ctx.lineWidth=1*dpr;
+  pts.forEach((p,i)=>{ctx.strokeStyle='rgba(45,212,191,0.15)';ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(p.x,p.y);ctx.stroke();
+    if(pts.length){const q=pts[(i+4)%pts.length];ctx.strokeStyle='rgba(56,189,248,0.08)';ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();}});
+  pts.forEach(({o,x,y})=>{const rad=(dev==='watch'?7:10)*dpr,g=ctx.createRadialGradient(x,y,1,x,y,rad*2);g.addColorStop(0,o.c);g.addColorStop(1,'transparent');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,rad*2,0,Math.PI*2);ctx.fill();ctx.fillStyle=o.c;ctx.beginPath();ctx.arc(x,y,rad*0.72,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#F8FAFC';ctx.font=`600 ${Math.round((dev==='watch'?7.5:9.5)*dpr)}px ui-monospace,monospace`;ctx.fillText(o.s,x+rad*0.9,y+2*dpr);
+    if(dev!=='watch'){ctx.fillStyle='#FACC15';ctx.font=`500 ${Math.round(8*dpr)}px ui-monospace,monospace`;ctx.fillText(o.k,x+rad*0.9,y+11*dpr);}});
+  const cr=(dev==='watch'?16:21)*dpr,cg=ctx.createRadialGradient(cx,cy,2,cx,cy,cr*2.2);cg.addColorStop(0,'#2DD4BF');cg.addColorStop(0.5,'rgba(14,165,233,0.35)');cg.addColorStop(1,'transparent');
+  ctx.fillStyle=cg;ctx.beginPath();ctx.arc(cx,cy,cr*2.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='#042F2E';ctx.strokeStyle='#2DD4BF';ctx.lineWidth=2*dpr;
+  ctx.beginPath();ctx.arc(cx,cy,cr,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#2DD4BF';ctx.font=`700 ${Math.round(13*dpr)}px ui-monospace,monospace`;
+  ctx.textAlign='center';ctx.fillText('Φ',cx,cy+4.5*dpr);if(dev!=='watch'){ctx.font=`700 ${Math.round(8.5*dpr)}px ui-monospace,monospace`;ctx.fillText('Φ PARITY INDEX',cx,cy+cr+13*dpr);}
+  ctx.textAlign='left';requestAnimationFrame(drawOrbs);
+})();scaleHolo();tick();
+</script></body></html>

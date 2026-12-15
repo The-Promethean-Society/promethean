@@ -1,0 +1,32 @@
+name: Promethean
+options:
+  bundleIdPrefix: org.lvhllc
+targets:
+  PrometheanMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources: [../ios/PrometheanApp, ../glasses]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean
+      CODE_SIGN_ENTITLEMENTS: ../desktop/src-tauri/Entitlements.plist
+    dependencies:
+      - framework: ../../target/apple-universal/PrometheanFFI.xcframework
+        embed: false
+  PrometheanIOS:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [../ios/PrometheanApp, ../glasses]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean.ios
+    dependencies:
+      - framework: ../../target/apple-universal/PrometheanFFI.xcframework
+        embed: false
+  PrometheanWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources: [../watch]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean.watchkitapp

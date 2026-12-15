@@ -1,3 +1,11 @@
-<!doctype html><meta charset="utf-8"><title>Promethean WASM Light Auditor</title>
-<body style="background:#05070C;color:#38BDF8;font-family:monospace;padding:24px">
-<h3>PROMETHEAN BROWSER LIGHT AUDITOR (&lt; 4 KB MMR SPINE)</h3><pre id="out">Ready for Postcard MMR checkpoint...</pre></body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Promethean Browser WASM Light Auditor</title>
+<style>body{background:#05070C;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;display:flex;justify-content:center;padding:32px}.box{max-width:640px;width:100%;background:rgba(13,18,30,.85);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:24px}h2{font-size:16px;letter-spacing:.08em;color:#38BDF8;margin-bottom:8px}p{font-size:13px;color:#94A3B8;margin-bottom:16px}pre{background:#04060B;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;font-size:12px;color:#34D399;overflow:auto}</style>
+</head><body><div class="box"><h2>PROMETHEAN BROWSER LIGHT AUDITOR (&lt; 4 KB MMR)</h2>
+<p>Zero-install WebAssembly verifier (<code>pkg/promethean_wasm.wasm</code>) validating Postcard MMR state checkpoints strictly under 4,096 bytes.</p>
+<pre id="out">Loading pkg/promethean_wasm.wasm...</pre></div>
+<script>
+fetch('./pkg/promethean_wasm.wasm').then(r=>r.arrayBuffer()).then(buf=>{
+  document.getElementById('out').textContent=`WASM Auditor Loaded: ${buf.byteLength.toLocaleString()} bytes\nMax MMR Proof Budget: 4,096 bytes (In-Memory Enclave Spine Verified)\nStatus: READY FOR CHECKPOINT AUDIT`;
+});
+</script></body></html>

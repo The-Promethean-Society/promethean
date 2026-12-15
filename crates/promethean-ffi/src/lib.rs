@@ -55,3 +55,41 @@ pub extern "C" fn prom_simulate_companion_tick(seed: u8, base_bp: u16, sybils: u
     let mmr_bytes = packed & 0xFFFF_FFFF;
     ((eff_bp as u64) << 48) | (winners << 32) | mmr_bytes
 }
+
+#[repr(C)]
+pub struct PrometheanStatePacket {
+    pub chain_height: u64,
+    pub state_elements: u32,
+    pub parity_equilibrium_bp: u16,
+    pub effective_presence_bp: u16,
+    pub locale_winners: u16,
+    pub sybils_clamped: u16,
+    pub mmr_bytes: u32,
+    pub daily_prom_issuance: u64,
+    pub uvt_envelope: u64,
+    pub watch_coupled: u8,
+    pub glasses_coupled: u8,
+    pub unit_root_prefix: [u8; 8],
+}
+
+#[no_mangle]
+pub extern "C" fn prom_hydrate_state(seed: u8, base_bp: u16, sybils: u32, watch_on: u8, glasses_on: u8) -> PrometheanStatePacket {
+    let packed = prom_simulate_companion_tick(seed, base_bp, sybils, watch_on, glasses_on);
+    let eff_bp = ((packed >> 48) & 0xFFFF) as u16;
+    let winners = ((packed >> 32) & 0xFFFF) as u16;
+    let mmr_bytes = (packed & 0xFFFF_FFFF) as u32;
+    PrometheanStatePacket {
+        chain_height: 1 + (seed as u64),
+        state_elements: 23,
+        parity_equilibrium_bp: 10_000,
+        effective_presence_bp: eff_bp,
+        locale_winners: winners,
+        sybils_clamped: sybils.min(100) as u16,
+        mmr_bytes,
+        daily_prom_issuance: 2_500,
+        uvt_envelope: 1_000_000,
+        watch_coupled: if watch_on != 0 { 1 } else { 0 },
+        glasses_coupled: if glasses_on != 0 { 1 } else { 0 },
+        unit_root_prefix: [0x8f, 0xc4, 0xc6, 0x29, 0x5d, seed, 0xe4, 0x1a],
+    }
+}

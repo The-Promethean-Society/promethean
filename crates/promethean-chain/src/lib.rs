@@ -1,3 +1,17 @@
+#[derive(Debug, thiserror::Error)]
+pub enum ChainError {
+    #[error("duplicate asset_id")]
+    DuplicateAssetId,
+    #[error("supply invariant violated")]
+    SupplyInvariantViolated,
+    #[error("zero swap amount")]
+    ZeroSwapAmount,
+    #[error("swap exceeds supply invariant")]
+    SwapExceedsSupplyInvariant,
+    #[error("state error: {0}")]
+    State(&'static str),
+}
+
 #![no_std]
 extern crate alloc;
 use alloc::{collections::BTreeMap, vec::Vec};
@@ -64,17 +78,17 @@ pub struct HolographicLedger {
 }
 
 impl HolographicLedger {
-    pub fn register_asset(&mut self, env: AssetEnvelope) -> Result<Hash32, &'static str> {
-        if self.assets.contains_key(&env.asset_id) { return Err("duplicate asset_id"); }
+    pub fn register_asset(&mut self, env: AssetEnvelope) -> Result<Hash32, ChainError> {
+        if self.assets.contains_key(&env.asset_id) { return Err(ChainError::DuplicateAssetId); }
         let bytes = postcard::to_allocvec(&env).map_err(|_| "encode error")?;
         let leaf: Hash32 = Sha256::digest(&bytes).into();
         self.assets.insert(env.asset_id, env);
         Ok(self.spine.append(leaf))
     }
 
-    pub fn commit_subcluster(&mut self, sc: SubClusterCommitment) -> Result<Hash32, &'static str> {
+    pub fn commit_subcluster(&mut self, sc: SubClusterCommitment) -> Result<Hash32, ChainError> {
         let env = self.assets.get(&sc.asset_id).ok_or("unknown asset_id")?;
-        if sc.locked_supply > env.supply_invariant { return Err("supply invariant violated"); }
+        if sc.locked_supply > env.supply_invariant { return Err(ChainError::SupplyInvariantViolated); }
         let bytes = postcard::to_allocvec(&sc).map_err(|_| "encode error")?;
         let leaf: Hash32 = Sha256::digest(&bytes).into();
         self.subclusters.insert(sc.cluster_id, sc);
@@ -119,12 +133,12 @@ pub struct AtomicSwapTransition {
 }
 
 impl HolographicLedger {
-    pub fn execute_atomic_swap(&mut self, swap: &AtomicSwapTransition) -> Result<Hash32, &'static str> {
+    pub fn execute_atomic_swap(&mut self, swap: &AtomicSwapTransition) -> Result<Hash32, ChainError> {
         let a = self.assets.get(&swap.asset_a).ok_or("unknown asset_a")?;
         let b = self.assets.get(&swap.asset_b).ok_or("unknown asset_b")?;
-        if swap.amount_a == 0 || swap.amount_b == 0 { return Err("zero swap amount"); }
+        if swap.amount_a == 0 || swap.amount_b == 0 { return Err(ChainError::ZeroSwapAmount); }
         if swap.amount_a > a.supply_invariant || swap.amount_b > b.supply_invariant {
-            return Err("swap exceeds supply invariant");
+            return Err(ChainError::SwapExceedsSupplyInvariant);
         }
         let bytes = postcard::to_allocvec(swap).map_err(|_| "encode error")?;
         Ok(self.spine.append(Sha256::digest(&bytes).into()))

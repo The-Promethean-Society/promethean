@@ -1,3 +1,13 @@
+#[derive(Debug, thiserror::Error)]
+pub enum NetError {
+    #[error("micro-shard exceeds 250 keys")]
+    MicroShardOverflow,
+    #[error("wire encoding failed: {0}")]
+    Encode(&'static str),
+    #[error("wire decoding failed: {0}")]
+    Decode(&'static str),
+}
+
 #![no_std]
 extern crate alloc;
 use alloc::{collections::{BTreeMap, BTreeSet}, vec::Vec};
@@ -36,8 +46,8 @@ impl LivenessLease {
 pub struct MicroShardHeader { pub shard_id: u32, pub key_count: u16, pub bloom_256: Vec<u8>, pub state_root: Hash32 }
 
 impl MicroShardHeader {
-    pub fn from_keys(shard_id: u32, keys: &[Hash32], state_root: Hash32) -> Result<Self, &'static str> {
-        if keys.len() > MAX_KEYS_PER_MICRO_SHARD { return Err("micro-shard exceeds 250 keys"); }
+    pub fn from_keys(shard_id: u32, keys: &[Hash32], state_root: Hash32) -> Result<Self, NetError> {
+        if keys.len() > MAX_KEYS_PER_MICRO_SHARD { return Err(NetError::MicroShardOverflow); }
         let mut bloom = alloc::vec![0u8; BLOOM_FILTER_BYTES];
         for k in keys {
             let b1 = (u16::from_le_bytes([k[0], k[1]]) as usize) % (BLOOM_FILTER_BYTES * 8);
@@ -110,10 +120,10 @@ pub enum NetworkFrame {
 }
 
 impl NetworkFrame {
-    pub fn encode(&self) -> Result<Vec<u8>, &'static str> {
+    pub fn encode(&self) -> Result<Vec<u8>, NetError> {
         postcard::to_allocvec(self).map_err(|_| "frame encode failed")
     }
-    pub fn decode(bytes: &[u8]) -> Result<Self, &'static str> {
+    pub fn decode(bytes: &[u8]) -> Result<Self, NetError> {
         postcard::from_bytes(bytes).map_err(|_| "frame decode failed")
     }
 }

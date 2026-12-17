@@ -9,6 +9,7 @@ targets:
     sources: [../ios/PrometheanApp, ../glasses]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean
+      GENERATE_INFOPLIST_FILE: YES
       CODE_SIGN_ENTITLEMENTS: ../desktop/src-tauri/Entitlements.plist
     dependencies:
       - framework: ../../target/apple-universal/PrometheanFFI.xcframework
@@ -19,7 +20,8 @@ targets:
     deploymentTarget: "17.0"
     sources: [../ios/PrometheanApp, ../glasses]
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean.ios
+      PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean
+      GENERATE_INFOPLIST_FILE: YES.ios
     dependencies:
       - framework: ../../target/apple-universal/PrometheanFFI.xcframework
         embed: false
@@ -29,4 +31,5 @@ targets:
     deploymentTarget: "10.0"
     sources: [../watch]
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean.watchkitapp
+      PRODUCT_BUNDLE_IDENTIFIER: org.lvhllc.promethean
+      GENERATE_INFOPLIST_FILE: YES.watchkitapp

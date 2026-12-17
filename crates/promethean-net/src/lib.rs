@@ -197,10 +197,10 @@ pub enum NetworkFrame {
 
 impl NetworkFrame {
     pub fn encode(&self) -> Result<Vec<u8>, NetError> {
-        postcard::to_allocvec(self).map_err(|_| "frame encode failed")
+        postcard::to_allocvec(self).map_err(|_| NetError::Encode("frame encode failed"))
     }
     pub fn decode(bytes: &[u8]) -> Result<Self, NetError> {
-        postcard::from_bytes(bytes).map_err(|_| "frame decode failed")
+        postcard::from_bytes(bytes).map_err(|_| NetError::Decode("frame decode failed"))
     }
 }
 

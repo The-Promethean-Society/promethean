@@ -3,7 +3,7 @@ use promethean_enclave::{mint_test_lease, EnclaveWitness, LocalPresenceSample, S
 use promethean_net::{select_locale_winners, NetworkFrame};
 
 #[no_mangle]
-pub extern "C" fn prom_validate_wire_frame(ptr: *const u8, len: usize) -> i32 {
+pub unsafe extern "C" fn prom_validate_wire_frame(ptr: *const u8, len: usize) -> i32 {
     if ptr.is_null() || len == 0 || len > 8192 {
         return -1;
     }
@@ -17,7 +17,7 @@ pub extern "C" fn prom_validate_wire_frame(ptr: *const u8, len: usize) -> i32 {
 }
 
 #[no_mangle]
-pub extern "C" fn prom_verify_mmr_bytes(ptr: *const u8, len: usize) -> i32 {
+pub unsafe extern "C" fn prom_verify_mmr_bytes(ptr: *const u8, len: usize) -> i32 {
     if ptr.is_null() || len == 0 || len >= MAX_MMR_PROOF_BYTES {
         return -1;
     }

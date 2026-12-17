@@ -1,8 +1,4 @@
-#[derive(Debug, thiserror::Error)]
-pub enum NetError {
-    #[error("micro-shard exceeds 250 keys")]
-    MicroShardOverflow,
-    #[error("wire encoding failed: {0}")]
+")]
     Encode(&'static str),
     #[error("wire decoding failed: {0}")]
     Decode(&'static str),
@@ -10,6 +6,25 @@ pub enum NetError {
 
 #![no_std]
 extern crate alloc;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NetError {
+    MicroShardOverflow,
+    Encode(&'static str),
+    Decode(&'static str),
+}
+
+impl core::fmt::Display for NetError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::MicroShardOverflow => write!(f, "micro-shard exceeds 250 keys"),
+            Self::Encode(msg) => write!(f, "wire encoding failed: {msg}"),
+            Self::Decode(msg) => write!(f, "wire decoding failed: {msg}"),
+        }
+    }
+}
+
+impl core::error::Error for NetError {}
 use alloc::{collections::{BTreeMap, BTreeSet}, vec::Vec};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use promethean_chain::{DidCommitment, Hash32, LocaleCommitment};

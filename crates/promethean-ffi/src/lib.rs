@@ -3,6 +3,9 @@ use promethean_enclave::{mint_test_lease, EnclaveWitness, LocalPresenceSample, S
 use promethean_net::{select_locale_winners, NetworkFrame};
 
 #[no_mangle]
+/// # Safety
+/// Caller must ensure `ptr` is non-null, properly aligned, valid for reads of `len` bytes,
+/// and not mutated for the duration of this call.
 pub unsafe extern "C" fn prom_validate_wire_frame(ptr: *const u8, len: usize) -> i32 {
     if ptr.is_null() || len == 0 || len > 8192 {
         return -1;
@@ -17,6 +20,9 @@ pub unsafe extern "C" fn prom_validate_wire_frame(ptr: *const u8, len: usize) ->
 }
 
 #[no_mangle]
+/// # Safety
+/// Caller must ensure `ptr` is non-null, properly aligned, valid for reads of `len` bytes,
+/// and not mutated for the duration of this call.
 pub unsafe extern "C" fn prom_verify_mmr_bytes(ptr: *const u8, len: usize) -> i32 {
     if ptr.is_null() || len == 0 || len >= MAX_MMR_PROOF_BYTES {
         return -1;

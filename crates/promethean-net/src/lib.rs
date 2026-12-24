@@ -242,3 +242,87 @@ impl QuorumMicroShardCommit {
         seen_locales.len() >= min_distinct_locales
     }
 }
+
+/// Binary attestation gate state for `/depthos/prom/gate`.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum GateState {
+    LiveAuthenticated,
+    NotLiveUnauthenticated,
+}
+
+/// Bilateral entry policy enforced independently by each node and target cluster.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EntryPolicy {
+    pub require_credential: bool,
+    pub credential_scope: alloc::string::String,
+    pub mutual_required: bool,
+}
+
+impl Default for EntryPolicy {
+    fn default() -> Self {
+        Self {
+            require_credential: false,
+            credential_scope: alloc::string::String::from("none"),
+            mutual_required: true,
+        }
+    }
+}
+
+/// Minimal wire / VFS contract exposed at `/depthos/prom/gate`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PromGate {
+    pub state: GateState,
+    pub connected: bool,
+    pub epoch: u64,
+    pub proof_digest: Hash32,
+    pub liveness_continuation: bool,
+    pub entry_policy: EntryPolicy,
+}
+
+/// Computes $C_{X,t} = H(\text{LiveEntropy}_{X,t} \parallel t)$ without exposing raw telemetry.
+pub fn commit_entropy_window(raw_entropy: &[u8], epoch: u64) -> Hash32 {
+    let mut h = Sha256::new();
+    h.update(b"PROM_ENTROPY_COMMIT_V1");
+    h.update(raw_entropy);
+    h.update(epoch.to_le_bytes());
+    h.finalize().into()
+}
+
+/// Derives the ephemeral Triple-Ratchet epoch key:
+/// $K_t = \mathrm{KDF}(C_{A,t} \parallel C_{B,t} \parallel R_{\mathrm{MMR},t})$.
+pub fn derive_triple_ratchet_key(c_a: &Hash32, c_b: &Hash32, r_mmr: &Hash32) -> Hash32 {
+    let mut h = Sha256::new();
+    h.update(b"PROM_TRIPLE_RATCHET_KDF_V1");
+    h.update(c_a);
+    h.update(c_b);
+    h.update(r_mmr);
+    h.finalize().into()
+}
+
+#[cfg(test)]
+mod triple_ratchet_tests {
+    use super::*;
+
+    #[test]
+    fn triple_ratchet_and_gate_contract() {
+        let epoch = 1_797_854_100;
+        let c_a = commit_entropy_window(b"node_a_watch_imu_rtt", epoch);
+        let c_b = commit_entropy_window(b"node_b_faceid_optical_cloud", epoch);
+        let r_mmr = [0x42; 32];
+
+        let k_t = derive_triple_ratchet_key(&c_a, &c_b, &r_mmr);
+        let k_t_next = derive_triple_ratchet_key(&c_a, &c_b, &[0x43; 32]);
+        assert_ne!(k_t, k_t_next);
+
+        let gate = PromGate {
+            state: GateState::LiveAuthenticated,
+            connected: true,
+            epoch,
+            proof_digest: k_t,
+            liveness_continuation: false,
+            entry_policy: EntryPolicy::default(),
+        };
+        assert_eq!(gate.state, GateState::LiveAuthenticated);
+        assert!(gate.entry_policy.mutual_required);
+    }
+}

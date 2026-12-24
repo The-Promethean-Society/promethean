@@ -118,3 +118,49 @@ pub fn effective_presence_bp(base_bp: u16, companions: &[CompanionWitness]) -> u
     }
     base_bp.saturating_add(bonus).min(10_000)
 }
+
+use promethean_net::{commit_entropy_window, EntryPolicy, GateState, PromGate};
+
+/// Fuses local presence sample + companion witnesses into a compact entropy commitment $C_{X,t}$.
+pub fn commit_local_entropy(
+    sample: &LocalPresenceSample<'_>,
+    companions: &[CompanionWitness],
+    epoch: u64,
+) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(sample.gnss_cell_token);
+    h.update(sample.rf_neighborhood_digest);
+    h.update(sample.presence_score_bp.to_le_bytes());
+    h.update([u8::from(sample.biometric_unlocked)]);
+    for c in companions {
+        h.update([c.modality as u8, u8::from(c.on_body_detected)]);
+        h.update(c.proximity_rtt_ns.to_le_bytes());
+    }
+    let fused: [u8; 32] = h.finalize().into();
+    commit_entropy_window(&fused, epoch)
+}
+
+/// Evaluates the local attestation gate contract (`/depthos/prom/gate`).
+pub fn evaluate_prom_gate(
+    sample: &LocalPresenceSample<'_>,
+    companions: &[CompanionWitness],
+    epoch: u64,
+    connected: bool,
+    liveness_continuation: bool,
+    entry_policy: EntryPolicy,
+) -> PromGate {
+    let score = effective_presence_bp(sample.presence_score_bp, companions);
+    let state = if sample.biometric_unlocked && score >= MIN_PRESENCE_SCORE_BP {
+        GateState::LiveAuthenticated
+    } else {
+        GateState::NotLiveUnauthenticated
+    };
+    PromGate {
+        state,
+        connected,
+        epoch,
+        proof_digest: commit_local_entropy(sample, companions, epoch),
+        liveness_continuation,
+        entry_policy,
+    }
+}

@@ -149,6 +149,7 @@ impl HolographicLedger {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AtomicSwapTransition {
     pub swap_id: Hash32,
     pub asset_a: Hash32,
@@ -182,7 +183,6 @@ impl HolographicLedger {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,5 +210,3 @@ mod tests {
         assert_eq!((reward, ledger.issuance_rollover), (33, 1));
     }
 }
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

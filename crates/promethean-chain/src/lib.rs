@@ -149,35 +149,6 @@ impl HolographicLedger {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn ledger_enforces_supply_and_equal_issuance() {
-        let mut ledger = HolographicLedger::default();
-        let env = AssetEnvelope {
-            asset_id: [1; 32],
-            supply_invariant: 1000,
-            controller_did: [2; 32],
-            compliance_rule_hash: [3; 32],
-            atomic_swap_hook: [4; 32],
-        };
-        ledger.register_asset(env).unwrap();
-        let bad_sc = SubClusterCommitment {
-            cluster_id: [9; 32],
-            asset_id: [1; 32],
-            locked_supply: 1001,
-            sub_mmr_root: [5; 32],
-            conservation_proof: [6; 32],
-            epoch: 1,
-        };
-        assert!(ledger.commit_subcluster(bad_sc).is_err());
-        let reward = ledger.settle_daily_issuance(100, &[[0xA; 32], [0xB; 32], [0xC; 32]]);
-        assert_eq!((reward, ledger.issuance_rollover), (33, 1));
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AtomicSwapTransition {
     pub swap_id: Hash32,
     pub asset_a: Hash32,
@@ -210,3 +181,34 @@ impl HolographicLedger {
         Ok(self.spine.append(Sha256::digest(&bytes).into()))
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn ledger_enforces_supply_and_equal_issuance() {
+        let mut ledger = HolographicLedger::default();
+        let env = AssetEnvelope {
+            asset_id: [1; 32],
+            supply_invariant: 1000,
+            controller_did: [2; 32],
+            compliance_rule_hash: [3; 32],
+            atomic_swap_hook: [4; 32],
+        };
+        ledger.register_asset(env).unwrap();
+        let bad_sc = SubClusterCommitment {
+            cluster_id: [9; 32],
+            asset_id: [1; 32],
+            locked_supply: 1001,
+            sub_mmr_root: [5; 32],
+            conservation_proof: [6; 32],
+            epoch: 1,
+        };
+        assert!(ledger.commit_subcluster(bad_sc).is_err());
+        let reward = ledger.settle_daily_issuance(100, &[[0xA; 32], [0xB; 32], [0xC; 32]]);
+        assert_eq!((reward, ledger.issuance_rollover), (33, 1));
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
